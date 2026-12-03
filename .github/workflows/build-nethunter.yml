@@ -8,7 +8,7 @@ on:
         required: true
         default: 'genevn_nethunter_defconfig'
       apply_nh_patches:
-        description: 'Apply Kali NetHunter 5.10 patches? (true/false)'
+        description: 'Apply Kali NetHunter patches? (true/false)'
         required: true
         default: 'true'
 
@@ -23,8 +23,6 @@ jobs:
 
       - name: Checkout Kernel Source
         uses: actions/checkout@v4
-        with:
-          depth: 1
 
       - name: Install Build Dependencies
         run: |
@@ -34,11 +32,11 @@ jobs:
 
       - name: Download Clang Toolchain
         run: |
-       mkdir -p $HOME/toolchains/clang
-       cd $HOME/toolchains/clang
-       wget -q https://github.com -O clang.tar.gz
-       tar -xzf clang.tar.gz
-       rm clang.tar.gz
+          mkdir -p $HOME/toolchains/clang
+          cd $HOME/toolchains/clang
+          wget -q https://github.com -O clang.tar.gz
+          tar -xzf clang.tar.gz
+          rm clang.tar.gz
 
       - name: Clone Kali NetHunter Kernel Builder & Apply Patches
         if: ${{ github.event.inputs.apply_nh_patches == 'true' }}
