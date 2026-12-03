@@ -32,13 +32,13 @@ jobs:
           sudo apt-get install -y bc bison build-essential ccache curl flex git \
             libelf-dev libssl-dev python3 python3-pip unzip wget zip kmod cpio
 
-      - name: Download AOSP Clang Toolchain
+      - name: Download Clang Toolchain
         run: |
-          mkdir -p $HOME/toolchains/clang
-          cd $HOME/toolchains/clang
-          wget -q https://googlesource.com
-          tar -xzf clang-r510928.tar.gz
-          rm clang-r510928.tar.gz
+       mkdir -p $HOME/toolchains/clang
+       cd $HOME/toolchains/clang
+       wget -q https://github.com -O clang.tar.gz
+       tar -xzf clang.tar.gz
+       rm clang.tar.gz
 
       - name: Clone Kali NetHunter Kernel Builder & Apply Patches
         if: ${{ github.event.inputs.apply_nh_patches == 'true' }}
