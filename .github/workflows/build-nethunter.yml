@@ -10,7 +10,7 @@ on:
       apply_nh_patches:
         description: 'Apply Kali NetHunter patches? (true/false)'
         required: true
-        default: 'true'
+        default: 'false'
 
 jobs:
   build:
@@ -55,6 +55,7 @@ jobs:
           MAKE_ARGS="O=out ARCH=arm64 CC=clang LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi- KCFLAGS=-Wno-error"
 
           make $MAKE_ARGS ${{ github.event.inputs.defconfig }}
+          ./scripts/config --file out/.config --disable MHI_NETDEV
           make $MAKE_ARGS olddefconfig
           make -j$(nproc) $MAKE_ARGS Image.gz dtbs modules
           make $MAKE_ARGS INSTALL_MOD_PATH=modules_out modules_install
