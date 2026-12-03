@@ -1,0 +1,91 @@
+name: Build NetHunter Kernel (genevn)
+
+on:
+  workflow_dispatch:
+    inputs:
+      defconfig:
+        description: 'Defconfig filename inside arch/arm64/configs/'
+        required: true
+        default: 'genevn_nethunter_defconfig'
+      apply_nh_patches:
+        description: 'Apply Kali NetHunter 5.10 patches? (true/false)'
+        required: true
+        default: 'true'
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Maximize Build Space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost
+          df -h
+
+      - name: Checkout Kernel Source
+        uses: actions/checkout@v4
+        with:
+          depth: 1
+
+      - name: Install Build Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bc bison build-essential ccache curl flex git \
+            libelf-dev libssl-dev python3 python3-pip unzip wget zip kmod cpio
+
+      - name: Download AOSP Clang Toolchain
+        run: |
+          mkdir -p $HOME/toolchains/clang
+          cd $HOME/toolchains/clang
+          wget -q https://googlesource.com
+          tar -xzf clang-r510928.tar.gz
+          rm clang-r510928.tar.gz
+
+      - name: Clone Kali NetHunter Kernel Builder & Apply Patches
+        if: ${{ github.event.inputs.apply_nh_patches == 'true' }}
+        run: |
+          git clone --depth=1 https://gitlab.com $HOME/nh-builder
+          for patch in $HOME/nh-builder/patches/5.10/*.patch; do
+            echo "Applying $patch..."
+            patch -p1 --forward < "$patch" || echo "Skipped/Already applied: $patch"
+          done
+
+      - name: Configure & Compile Kernel
+        run: |
+          export ARCH=arm64
+          export SUBARCH=arm64
+          export CLANG_PATH=$HOME/toolchains/clang/bin
+          export PATH="$CLANG_PATH:$PATH"
+
+          MAKE_ARGS="O=out ARCH=arm64 CC=clang LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi-"
+
+          make $MAKE_ARGS ${{ github.event.inputs.defconfig }}
+          make $MAKE_ARGS olddefconfig
+          make -j$(nproc) $MAKE_ARGS Image.gz dtbs modules
+          make $MAKE_ARGS INSTALL_MOD_PATH=modules_out modules_install
+
+      - name: Package AnyKernel3 Flashable Zip
+        run: |
+          git clone --depth=1 https://github.com $HOME/AnyKernel3
+          cd $HOME/AnyKernel3
+          rm -rf .git README.md *placeholder
+
+          sed -i 's/kernel.string=.*/kernel.string=NetHunter-BlissROM-genevn/g' anykernel.sh
+          sed -i 's/device.name1=.*/device.name1=genevn/g' anykernel.sh
+          sed -i 's/device.name2=.*/device.name2=moto g stylus 5G - 2023/g' anykernel.sh
+          sed -i 's/IS_SLOT_DEVICE=0/IS_SLOT_DEVICE=1/g' anykernel.sh
+          sed -i 's|BLOCK=/dev/block/platform/omap/omap_hsmmc.0/by-name/boot;|BLOCK=auto;|g' anykernel.sh
+
+          cp $GITHUB_WORKSPACE/out/arch/arm64/boot/Image.gz .
+          find $GITHUB_WORKSPACE/out/arch/arm64/boot/dts/ -name "*.dtb" -exec cat {} + > dtb || true
+
+          mkdir -p modules/system/lib/modules
+          find $GITHUB_WORKSPACE/out/modules_out -name "*.ko" -exec cp {} modules/system/lib/modules/ \;
+
+          zip -r9 $GITHUB_WORKSPACE/NetHunter-Kernel-genevn.zip *
+
+      - name: Upload Flashable Kernel Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: NetHunter-Kernel-genevn
+          path: NetHunter-Kernel-genevn.zip
+          retention-days: 14
