@@ -49,6 +49,7 @@ jobs:
 
       - name: Configure & Compile Kernel
         run: |
+          set -eo pipefail
           export ARCH=arm64
           export SUBARCH=arm64
 
@@ -57,10 +58,9 @@ jobs:
           make $MAKE_ARGS ${{ github.event.inputs.defconfig }}
           ./scripts/config --file out/.config --disable MHI_NETDEV
           make $MAKE_ARGS olddefconfig
-          
-          make -j$(nproc) $MAKE_ARGS Image.gz dtbs modules 2>&1 | tee build.log || { grep -E "error:|undefined symbol|Error 1" build.log | tail -n 30; exit 1; }
+          make -j$(nproc) $MAKE_ARGS Image.gz dtbs modules 2>&1 | tee build.log || { echo "=== BUILD ERRORS ==="; grep -E "error:|undefined symbol|Error 1" build.log | tail -n 30; exit 1; }
           make $MAKE_ARGS INSTALL_MOD_PATH=modules_out modules_install
-          
+
       - name: Package AnyKernel3 Flashable Zip
         run: |
           git clone --depth=1 https://github.com $HOME/AnyKernel3
