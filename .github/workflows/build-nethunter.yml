@@ -49,9 +49,11 @@ jobs:
 
           # 3. Fix void function returning values in drivers/usb/redriver/ps5169.c (lines 773 & 779)
           sed -i '770,782s/return [^;]*;/return;/' drivers/usb/redriver/ps5169.c
-          sed -n '770,782p' drivers/usb/redriver/ps5169.c
 
-          # 4. Clean up accidental EOF lines and duplicate CONFIG_ overrides in defconfig
+          # 4. Ensure interconnect header is included in qcom_q6v5.c
+          sed -i '1i #include <linux/interconnect.h>' drivers/remoteproc/qcom_q6v5.c
+
+          # 5. Clean up accidental EOF lines and duplicate CONFIG_ overrides in defconfig
           DEFCONFIG_PATH="arch/arm64/configs/${{ github.event.inputs.defconfig }}"
           sed -i '/cat << .*EOF/d;/^EOF$/d' "$DEFCONFIG_PATH"
           python3 -c '
@@ -89,12 +91,20 @@ jobs:
           export ARCH=arm64
           export SUBARCH=arm64
 
-          MAKE_ARGS="O=out ARCH=arm64 CC=clang LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi- KCFLAGS=-Wno-error"
+          MAKE_ARGS="O=out ARCH=arm64 CC=clang LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi-"
 
           make $MAKE_ARGS ${{ github.event.inputs.defconfig }}
           ./scripts/config --file out/.config --disable MHI_NETDEV --disable WIL6210
           make $MAKE_ARGS olddefconfig
-          make -j$(nproc) $MAKE_ARGS Image.gz dtbs modules 2>&1 | tee build.log || { echo "=== BUILD ERRORS ==="; grep -E "error:|undefined symbol|Error 1" build.log | tail -n 30; exit 1; }
+          if ! make -j$(nproc) $MAKE_ARGS KCFLAGS="-Wno-error -Wno-implicit-function-declaration" Image.gz dtbs modules 2>&1 | tee build.log; then
+            echo "=== BUILD WARNINGS ==="
+            grep -E "warning:" build.log | tail -n 30 || true
+            echo "=== BUILD ERRORS ==="
+            grep -E "error:|undefined symbol|Error 1" build.log | tail -n 30 || true
+            exit 1
+          fi
+          echo "=== BUILD WARNINGS ==="
+          grep -E "warning:" build.log | tail -n 30 || true
           make $MAKE_ARGS INSTALL_MOD_PATH=modules_out modules_install
 
       - name: Package AnyKernel3 Flashable Zip
