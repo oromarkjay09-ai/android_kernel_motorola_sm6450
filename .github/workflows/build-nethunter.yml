@@ -47,9 +47,9 @@ jobs:
           # 2. Cleanly comment out lines 359-366 in dwc3-msm-ops.c (outdated android_uevent_opts)
           sed -i '359,366s|^|// |' drivers/usb/dwc3/dwc3-msm-ops.c
 
-          # 3. Fix void function returning a value in drivers/usb/radriver/ps5169.c line 779
-          sed -i '779s/return [^;]*;/return;/' drivers/usb/radriver/ps5169.c
-          sed -n '775,782p' drivers/usb/radriver/ps5169.c
+          # 3. Fix void function returning a value in drivers/usb/redriver/ps5169.c line 779
+          sed -i '779s/return [^;]*;/return;/' drivers/usb/redriver/ps5169.c
+          sed -n '775,782p' drivers/usb/redriver/ps5169.c
 
           # 4. Clean up accidental EOF lines and duplicate CONFIG_ overrides in defconfig
           DEFCONFIG_PATH="arch/arm64/configs/${{ github.event.inputs.defconfig }}"
