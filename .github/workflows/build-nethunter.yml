@@ -110,7 +110,12 @@ jobs:
             --disable DEBUG_INFO \
             --disable DEBUG_INFO_BTF \
             --disable DEBUG_INFO_DWARF5 \
-            --enable DEBUG_INFO_NONE
+            --enable DEBUG_INFO_NONE \
+            --disable QCOM_MINIDUMP \
+            --disable QCOM_LOGBUF_VENDOR_HOOKS \
+            --disable INTERCONNECT_QCOM_DEBUGFS_TEST \
+            --disable INTERCONNECT_TEST \
+            --disable SND_USB_AUDIO_QMI
           make $MAKE_ARGS olddefconfig
           if ! make -j$(nproc) $MAKE_ARGS KCFLAGS="-Wno-error -Wno-implicit-function-declaration -Wno-int-conversion" Image.gz dtbs modules 2>&1 | tee build.log; then
             echo "=== BUILD WARNINGS ==="
