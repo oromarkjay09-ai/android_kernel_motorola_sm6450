@@ -83,15 +83,6 @@ jobs:
               f.writelines(cleaned)
           ' "$DEFCONFIG_PATH"
 
-      - name: Clone Kali NetHunter Kernel Builder & Apply Patches
-        if: ${{ github.event.inputs.apply_nh_patches == 'true' }}
-        run: |
-          git clone --depth=1 https://gitlab.com $HOME/nh-builder
-          for patch in $HOME/nh-builder/patches/5.10/*.patch; do
-            echo "Applying $patch..."
-            patch -p1 --forward < "$patch" || echo "Skipped/Already applied: $patch"
-          done
-
       - name: Configure & Compile Kernel
         run: |
           set -eo pipefail
@@ -128,10 +119,15 @@ jobs:
           grep -E "warning:" build.log | tail -n 30 || true
           make $MAKE_ARGS INSTALL_MOD_PATH=modules_out modules_install
 
+      - name: Download AnyKernel3
+        uses: actions/checkout@v4
+        with:
+          repository: osm0sis/AnyKernel3
+          path: AnyKernel3
+
       - name: Package AnyKernel3 Flashable Zip
         run: |
-          git clone --depth=1 https://github.com $HOME/AnyKernel3
-          cd $HOME/AnyKernel3
+          cd $GITHUB_WORKSPACE/AnyKernel3
           rm -rf .git README.md *placeholder
 
           sed -i 's/kernel.string=.*/kernel.string=NetHunter-BlissROM-genevn/g' anykernel.sh
