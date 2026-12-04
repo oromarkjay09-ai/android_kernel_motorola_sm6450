@@ -16,9 +16,15 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     steps:
-      - name: Maximize Build Space
+      - name: Maximize Build Space & Add 12GB Swap
         run: |
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost
+          sudo swapoff -a || true
+          sudo fallocate -l 12G /swapfile
+          sudo chmod 600 /swapfile
+          sudo mkswap /swapfile
+          sudo swapon /swapfile
+          free -h
           df -h
 
       - name: Checkout Kernel Source
@@ -95,7 +101,16 @@ jobs:
           MAKE_ARGS="O=out ARCH=arm64 CC=clang LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi-"
 
           make $MAKE_ARGS ${{ github.event.inputs.defconfig }}
-          ./scripts/config --file out/.config --disable MHI_NETDEV --disable WIL6210
+          ./scripts/config --file out/.config \
+            --disable MHI_NETDEV \
+            --disable WIL6210 \
+            --disable LTO_CLANG_FULL \
+            --disable LTO_CLANG_THIN \
+            --enable LTO_NONE \
+            --disable DEBUG_INFO \
+            --disable DEBUG_INFO_BTF \
+            --disable DEBUG_INFO_DWARF5 \
+            --enable DEBUG_INFO_NONE
           make $MAKE_ARGS olddefconfig
           if ! make -j$(nproc) $MAKE_ARGS KCFLAGS="-Wno-error -Wno-implicit-function-declaration -Wno-int-conversion" Image.gz dtbs modules 2>&1 | tee build.log; then
             echo "=== BUILD WARNINGS ==="
