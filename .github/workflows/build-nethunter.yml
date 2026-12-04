@@ -40,9 +40,15 @@ jobs:
 
       - name: Patch 6.6 LTS Compatibility Issues
         run: |
-          # Fix sys_pm_vx.c line 724 argument mismatch in Linux 6.6.143+
+          # 1. Fix sys_pm_vx.c line 724 argument mismatch
           sed -i '724s/([^)]*)/()/' drivers/soc/qcom/sys_pm_vx.c
-          sed -n '720,728p' drivers/soc/qcom/sys_pm_vx.c
+
+          # 2. Fix dwc3-msm-ops.c android_uevent_opts struct changes in android15-6.6
+          sed -i '359s/.*/\/\/ &/' drivers/usb/dwc3/dwc3-msm-ops.c
+          sed -i '360,365s/.*->work.*/\/\/ &/' drivers/usb/dwc3/dwc3-msm-ops.c
+          sed -i '360,365s/.*->configured.*/\/\/ &/' drivers/usb/dwc3/dwc3-msm-ops.c
+          sed -i '360,365s/.*->sw_connected.*/\/\/ &/' drivers/usb/dwc3/dwc3-msm-ops.c
+          sed -n '357,367p' drivers/usb/dwc3/dwc3-msm-ops.c
 
       - name: Clone Kali NetHunter Kernel Builder & Apply Patches
         if: ${{ github.event.inputs.apply_nh_patches == 'true' }}
@@ -62,7 +68,7 @@ jobs:
           MAKE_ARGS="O=out ARCH=arm64 CC=clang LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi- KCFLAGS=-Wno-error"
 
           make $MAKE_ARGS ${{ github.event.inputs.defconfig }}
-          ./scripts/config --file out/.config --disable MHI_NETDEV
+          ./scripts/config --file out/.config --disable MHI_NETDEV --disable WIL6210
           make $MAKE_ARGS olddefconfig
           make -j$(nproc) $MAKE_ARGS Image.gz dtbs modules 2>&1 | tee build.log || { echo "=== BUILD ERRORS ==="; grep -E "error:|undefined symbol|Error 1" build.log | tail -n 30; exit 1; }
           make $MAKE_ARGS INSTALL_MOD_PATH=modules_out modules_install
