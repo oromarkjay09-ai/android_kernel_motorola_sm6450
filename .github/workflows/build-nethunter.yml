@@ -38,6 +38,12 @@ jobs:
           sudo update-alternatives --install /usr/bin/llvm-objdump llvm-objdump /usr/bin/llvm-objdump-18 100
           sudo update-alternatives --install /usr/bin/llvm-strip llvm-strip /usr/bin/llvm-strip-18 100
 
+      - name: Patch 6.6 LTS Compatibility Issues
+        run: |
+          # Fix sys_pm_vx.c line 724 argument mismatch in Linux 6.6.143+
+          sed -i '724s/([^)]*)/()/' drivers/soc/qcom/sys_pm_vx.c
+          sed -n '720,728p' drivers/soc/qcom/sys_pm_vx.c
+
       - name: Clone Kali NetHunter Kernel Builder & Apply Patches
         if: ${{ github.event.inputs.apply_nh_patches == 'true' }}
         run: |
