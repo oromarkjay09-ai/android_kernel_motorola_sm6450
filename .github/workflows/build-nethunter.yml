@@ -38,17 +38,38 @@ jobs:
           sudo update-alternatives --install /usr/bin/llvm-objdump llvm-objdump /usr/bin/llvm-objdump-18 100
           sudo update-alternatives --install /usr/bin/llvm-strip llvm-strip /usr/bin/llvm-strip-18 100
 
-      - name: Patch 6.6 LTS Compatibility Issues
+      - name: Patch 6.6 LTS & Clean Defconfig Warnings
         run: |
-          # 1. Fix sys_pm_vx.c line 724 argument mismatch
+          # 1. Fix sys_pm_vx.c line 724 argument mismatch & silence aosd_enhancement warning
+          sed -i 's/bool aosd_enhancement;/bool aosd_enhancement = false;/' drivers/soc/qcom/sys_pm_vx.c
           sed -i '724s/([^)]*)/()/' drivers/soc/qcom/sys_pm_vx.c
 
-          # 2. Fix dwc3-msm-ops.c android_uevent_opts struct changes in android15-6.6
-          sed -i '359s/.*/\/\/ &/' drivers/usb/dwc3/dwc3-msm-ops.c
-          sed -i '360,365s/.*->work.*/\/\/ &/' drivers/usb/dwc3/dwc3-msm-ops.c
-          sed -i '360,365s/.*->configured.*/\/\/ &/' drivers/usb/dwc3/dwc3-msm-ops.c
-          sed -i '360,365s/.*->sw_connected.*/\/\/ &/' drivers/usb/dwc3/dwc3-msm-ops.c
-          sed -n '357,367p' drivers/usb/dwc3/dwc3-msm-ops.c
+          # 2. Cleanly comment out lines 359-366 in dwc3-msm-ops.c (outdated android_uevent_opts)
+          sed -i '359,366s|^|// |' drivers/usb/dwc3/dwc3-msm-ops.c
+          sed -n '357,368p' drivers/usb/dwc3/dwc3-msm-ops.c
+
+          # 3. Clean up accidental EOF lines and duplicate CONFIG_ overrides in defconfig
+          DEFCONFIG_PATH="arch/arm64/configs/${{ github.event.inputs.defconfig }}"
+          sed -i '/cat << .*EOF/d;/^EOF$/d' "$DEFCONFIG_PATH"
+          python3 -c '
+          import sys, re
+          path = sys.argv[1]
+          with open(path, "r") as f:
+              lines = f.readlines()
+          seen = {}
+          for idx, line in enumerate(lines):
+              m = re.match(r"^(?:# )?(CONFIG_[A-Za-z0-9_]+)(?:=| is not set)", line.strip())
+              if m:
+                  seen[m.group(1)] = idx
+          cleaned = []
+          for idx, line in enumerate(lines):
+              m = re.match(r"^(?:# )?(CONFIG_[A-Za-z0-9_]+)(?:=| is not set)", line.strip())
+              if m and seen[m.group(1)] != idx:
+                  continue
+              cleaned.append(line)
+          with open(path, "w") as f:
+              f.writelines(cleaned)
+          ' "$DEFCONFIG_PATH"
 
       - name: Clone Kali NetHunter Kernel Builder & Apply Patches
         if: ${{ github.event.inputs.apply_nh_patches == 'true' }}
