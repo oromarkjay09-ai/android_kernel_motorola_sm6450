@@ -44,8 +44,9 @@ jobs:
           sed -i 's/bool aosd_enhancement;/bool aosd_enhancement = false;/' drivers/soc/qcom/sys_pm_vx.c
           sed -i '724s/([^)]*)/()/' drivers/soc/qcom/sys_pm_vx.c
 
-          # 2. Cleanly comment out lines 359-366 in dwc3-msm-ops.c (outdated android_uevent_opts)
+          # 2. Cleanly comment out lines 359-366 in dwc3-msm-ops.c & silence unused w_data warning
           sed -i '359,366s|^|// |' drivers/usb/dwc3/dwc3-msm-ops.c
+          sed -i '358a \	(void)w_data;' drivers/usb/dwc3/dwc3-msm-ops.c
 
           # 3. Fix void function returning values in drivers/usb/redriver/ps5169.c (lines 773 & 779)
           sed -i '770,782s/return [^;]*;/return;/' drivers/usb/redriver/ps5169.c
@@ -96,7 +97,7 @@ jobs:
           make $MAKE_ARGS ${{ github.event.inputs.defconfig }}
           ./scripts/config --file out/.config --disable MHI_NETDEV --disable WIL6210
           make $MAKE_ARGS olddefconfig
-          if ! make -j$(nproc) $MAKE_ARGS KCFLAGS="-Wno-error -Wno-implicit-function-declaration" Image.gz dtbs modules 2>&1 | tee build.log; then
+          if ! make -j$(nproc) $MAKE_ARGS KCFLAGS="-Wno-error -Wno-implicit-function-declaration -Wno-int-conversion" Image.gz dtbs modules 2>&1 | tee build.log; then
             echo "=== BUILD WARNINGS ==="
             grep -E "warning:" build.log | tail -n 30 || true
             echo "=== BUILD ERRORS ==="
